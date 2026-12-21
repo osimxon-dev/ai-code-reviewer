@@ -114,9 +114,12 @@ def review(repo, base, head, key, model):
 def main():
     if len(sys.argv) not in (3, 4):
         sys.exit("usage: python3 reviewer.py BASE HEAD [REPO]")
-    key = os.environ.get("GEMINI_API_KEY")
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         sys.exit("GEMINI_API_KEY is not set")
+    # http.client would quote a bad header value, key included, in its error.
+    if not (key.isascii() and key.isprintable()):
+        sys.exit("GEMINI_API_KEY contains characters that cannot be sent")
     repo = sys.argv[3] if len(sys.argv) == 4 else "."
     model = os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
 

@@ -70,6 +70,19 @@ class ReviewTest(unittest.TestCase):
         self.assertIn("bad key ***", str(stop.exception))
         self.assertNotIn("secret-key", str(stop.exception))
 
+    def test_key_from_a_file_is_stripped_and_a_broken_one_is_never_printed(self):
+        with mock.patch("sys.argv", ["reviewer.py", "a", "b"]), \
+             mock.patch("reviewer.review", side_effect=ValueError("stop")) as review:
+            with mock.patch.dict("os.environ", {"GEMINI_API_KEY": "secret-key\r\n"}):
+                with self.assertRaises(SystemExit):
+                    reviewer.main()
+            self.assertEqual(review.call_args.args[3], "secret-key")
+            with mock.patch.dict("os.environ", {"GEMINI_API_KEY": "secret\nkey"}):
+                with self.assertRaises(SystemExit) as stop:
+                    reviewer.main()
+            self.assertNotIn("secret", str(stop.exception))
+            self.assertEqual(review.call_count, 1)
+
     def test_oversized_change_is_not_sent(self):
         big = [dict(FILES[0], content="x" * reviewer.MAX_PROMPT_CHARS)]
         with self.assertRaises(ValueError):
