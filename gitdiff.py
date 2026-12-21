@@ -1,4 +1,5 @@
 """Collect what changed between two commits, reading only from Git objects."""
+import os
 import re
 import subprocess
 import sys
@@ -15,8 +16,11 @@ def git(repo, *args):
 
 def diff(repo, *args):
     # The repo is untrusted: never let its config run an external diff program.
-    return git(repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color",
-               "--find-renames", *args)
+    # Attributes come from an empty tree, so a pull request cannot hide its code
+    # from the review with a .gitattributes line such as "*.py -diff".
+    empty = git(repo, "hash-object", "-t", "tree", os.devnull).strip()
+    return git(repo, "--attr-source=" + empty, "diff", "--no-ext-diff",
+               "--no-textconv", "--no-color", "--find-renames", *args)
 
 
 def resolve(repo, ref):

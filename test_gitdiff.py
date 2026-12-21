@@ -78,6 +78,17 @@ class CollectTest(unittest.TestCase):
         self.assertEqual([f["content"] for f in files], ["one\ntwo\n"])
         self.assertNotIn("main only", text)
 
+    def test_gitattributes_cannot_hide_a_change(self):
+        self.write("a.py", "x = 1\n")
+        self.commit()
+        self.write("a.py", "x = 1\neval(input())\n")
+        self.write(".gitattributes", "*.py -diff\n")
+        self.commit()
+        text, files = collect(self.repo, "HEAD~1", "HEAD")
+        added = {f["path"]: f["added_lines"] for f in files}
+        self.assertEqual(added["a.py"], {2})
+        self.assertIn("eval(input())", text)
+
     def test_ref_cannot_be_used_as_git_option(self):
         self.write("a.py", "one\n")
         self.commit()
