@@ -1,4 +1,5 @@
 """Collect what changed between two commits, reading only from Git objects."""
+import os
 import re
 import subprocess
 import sys
@@ -15,8 +16,11 @@ def git(repo, *args):
 
 def diff(repo, *args):
     # The repo is untrusted: never let its config run an external diff program.
-    return git(repo, "diff", "--no-ext-diff", "--no-textconv", "--no-color",
-               "--find-renames", *args)
+    # Attributes come from an empty tree, so a pull request cannot hide its code
+    # from the review with a .gitattributes line such as "*.py -diff".
+    empty = git(repo, "hash-object", "-t", "tree", os.devnull).strip()
+    return git(repo, "--attr-source=" + empty, "diff", "--no-ext-diff",
+               "--no-textconv", "--no-color", "--find-renames", *args)
 
 
 def resolve(repo, ref):
@@ -27,7 +31,9 @@ def resolve(repo, ref):
 
 def added_lines(repo, base, head, paths):
     lines = set()
-    for start, count in HUNK.findall(diff(repo, "-U0", base, head, "--", *paths)):
+    # A diff.interHunkContext setting would merge hunks and count unchanged lines.
+    output = diff(repo, "-U0", "--inter-hunk-context=0", base, head, "--", *paths)
+    for start, count in HUNK.findall(output):
         lines.update(range(int(start), int(start) + int(count or 1)))
     return lines
 

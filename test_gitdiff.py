@@ -40,6 +40,14 @@ class CollectTest(unittest.TestCase):
         self.commit()
         self.assertEqual(self.changed(), {"a.py": {1, 16}})
 
+    def test_git_settings_cannot_add_unchanged_lines(self):
+        self.write("a.py", "1\n2\n3\n4\n")
+        self.commit()
+        self.write("a.py", "one\n2\n3\nfour\n")
+        self.commit()
+        self.git("config", "diff.interHunkContext", "10")
+        self.assertEqual(self.changed(), {"a.py": {1, 4}})
+
     def test_deletion_only_change_has_no_added_lines(self):
         self.write("a.py", "one\ntwo\nthree\n")
         self.commit()
@@ -77,6 +85,17 @@ class CollectTest(unittest.TestCase):
         text, files = collect(self.repo, "main", "feature")
         self.assertEqual([f["content"] for f in files], ["one\ntwo\n"])
         self.assertNotIn("main only", text)
+
+    def test_gitattributes_cannot_hide_a_change(self):
+        self.write("a.py", "x = 1\n")
+        self.commit()
+        self.write("a.py", "x = 1\neval(input())\n")
+        self.write(".gitattributes", "*.py -diff\n")
+        self.commit()
+        text, files = collect(self.repo, "HEAD~1", "HEAD")
+        added = {f["path"]: f["added_lines"] for f in files}
+        self.assertEqual(added["a.py"], {2})
+        self.assertIn("eval(input())", text)
 
     def test_ref_cannot_be_used_as_git_option(self):
         self.write("a.py", "one\n")
