@@ -40,6 +40,14 @@ class CollectTest(unittest.TestCase):
         self.commit()
         self.assertEqual(self.changed(), {"a.py": {1, 16}})
 
+    def test_git_settings_cannot_add_unchanged_lines(self):
+        self.write("a.py", "1\n2\n3\n4\n")
+        self.commit()
+        self.write("a.py", "one\n2\n3\nfour\n")
+        self.commit()
+        self.git("config", "diff.interHunkContext", "10")
+        self.assertEqual(self.changed(), {"a.py": {1, 4}})
+
     def test_deletion_only_change_has_no_added_lines(self):
         self.write("a.py", "one\ntwo\nthree\n")
         self.commit()

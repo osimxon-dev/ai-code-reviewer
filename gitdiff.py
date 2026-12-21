@@ -31,7 +31,9 @@ def resolve(repo, ref):
 
 def added_lines(repo, base, head, paths):
     lines = set()
-    for start, count in HUNK.findall(diff(repo, "-U0", base, head, "--", *paths)):
+    # A diff.interHunkContext setting would merge hunks and count unchanged lines.
+    output = diff(repo, "-U0", "--inter-hunk-context=0", base, head, "--", *paths)
+    for start, count in HUNK.findall(output):
         lines.update(range(int(start), int(start) + int(count or 1)))
     return lines
 
